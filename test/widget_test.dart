@@ -93,6 +93,41 @@ void main() {
       expect(entries.length, 2); // start + 20 のみ
     });
 
+    test('前回より小さい数字は確定できない(入力し直すだけ)', () async {
+      // 以前は「確定する」で通せてしまい、負の回転が 1000 円分として記録されて
+      // 総回転と回転率が壊れていた(161 → 100 で 23.0 → 12.5 回/k)。
+      final c = await startController();
+      type(c, '20');
+      await c.commit();
+      type(c, '10');
+      await c.commit();
+      expect(c.confirm!.canForce, isFalse);
+
+      await c.confirmForce(); // 呼ばれても何も書かない
+      expect(c.confirm, isNotNull); // シートは残る
+      var entries = await entryRepo.bySession(c.session.id!);
+      expect(entries.length, 2);
+      expect(c.stats.totalRotations, 20);
+
+      c.confirmRetry();
+      expect(c.confirm, isNull);
+      expect(c.typed, '');
+      entries = await entryRepo.bySession(c.session.id!);
+      expect(entries.length, 2);
+    });
+
+    test('前回と同じ数字も確定できない', () async {
+      final c = await startController();
+      type(c, '20');
+      await c.commit();
+      type(c, '20');
+      await c.commit();
+      expect(c.confirm!.kind, AnomalyKind.negative);
+      expect(c.confirm!.canForce, isFalse);
+      await c.confirmForce();
+      expect((await entryRepo.bySession(c.session.id!)).length, 2);
+    });
+
     test('決定の二度押しでも count は1件だけ(消化額の二重計上を防ぐ)', () async {
       // 1 回目の DB 書き込み中に 2 回目が走ると、同じ入力がもう 1 件書かれ、
       // 回転は増えないのに消化額だけ倍 = 回転率が半減していた。
@@ -139,6 +174,7 @@ void main() {
       type(c, '70'); // 差分 +50 は 1000円で上限超
       await c.commit();
       expect(c.confirm!.kind, AnomalyKind.tooHigh);
+      expect(c.confirm!.canForce, isTrue);
 
       await c.confirmForce();
       expect(c.confirm, isNull);
@@ -267,6 +303,56 @@ void main() {
       final entries = await entryRepo.bySession(c.session.id!);
       expect(entries.length, 2);
       expect(entries.last.counter, 20);
+    });
+
+    test('大当り復帰を戻すと、復帰後の数字の入力に戻る', () async {
+      final c = await startController();
+      type(c, '20');
+      await c.commit();
+      c.startHit();
+      type(c, '500'); // 5 のつもりで打ち間違えた
+      await c.commit();
+      expect(c.isHit, isFalse);
+      expect(c.stats.bonusCount, 1);
+      expect(c.lastCounter, 500);
+
+      await c.undo();
+      expect(c.isHit, isTrue); // そのまま打ち直せる
+      expect(c.typed, '');
+      expect(c.stats.bonusCount, 0);
+      expect(c.lastCounter, 20);
+      expect((await entryRepo.bySession(c.session.id!)).last.type,
+          EntryType.count);
+
+      type(c, '5');
+      await c.commit();
+      expect(c.isHit, isFalse);
+      expect(c.lastCounter, 5);
+      expect(c.stats.bonusCount, 1);
+    });
+
+    test('大当り復帰を戻したあと「大当り ×」で抜ければ、大当り自体が無かったことになる', () async {
+      final c = await startController();
+      type(c, '20');
+      await c.commit();
+      c.startHit();
+      type(c, '0');
+      await c.commit();
+
+      await c.undo();
+      c.cancelHit();
+      expect(c.isHit, isFalse);
+      expect(c.stats.bonusCount, 0);
+      type(c, '40');
+      await c.commit();
+      expect(c.stats.totalRotations, 40);
+    });
+
+    test('戻すものが無い(打ち始めだけ)ときは何も起きない', () async {
+      final c = await startController();
+      await c.undo();
+      expect(c.isHit, isFalse);
+      expect((await entryRepo.bySession(c.session.id!)).length, 1);
     });
   });
 

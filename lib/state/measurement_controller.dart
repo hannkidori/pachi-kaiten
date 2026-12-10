@@ -16,6 +16,13 @@ class ConfirmPrompt {
   final int delta;
   final AnomalyKind kind;
   const ConfirmPrompt(this.prev, this.next, this.delta, this.kind);
+
+  /// 「このまま確定」を選べるか。
+  ///
+  /// 前回以下の数字(差分 0 以下)は確定させない。台のカウンタは減らないので、
+  /// 通すと負の回転が 1 単位ぶんの消化として記録され、総回転と回転率が壊れる。
+  /// カウンタが戻るのは大当りのときだけで、その入力は「★ 大当り」から行う。
+  bool get canForce => kind != AnomalyKind.negative;
 }
 
 /// 直前のコミットで起きたこと(画面のフィードバック演出用)。
@@ -226,20 +233,28 @@ class MeasurementController extends ChangeNotifier {
   }
 
   /// 異常確認シート: このまま確定する(入力値をそのまま追記)。
+  /// 多すぎる値(tooHigh)だけが対象。前回以下の値は確定できない。
   Future<void> confirmForce() async {
     final c = _confirm;
-    if (c == null) return;
+    if (c == null || !c.canForce) return;
     await _doCommit(c.next);
   }
 
   // ---- 1つ戻す ----
+  /// 直前の 1 件(決定 or 大当り復帰)を取り消す。
+  ///
+  /// 大当り復帰を取り消したときは、復帰後の数字の入力に戻す。取り消す理由は
+  /// ほぼ「数字の打ち間違い」なので、そのまま打ち直せるようにする(大当り自体を
+  /// 無かったことにしたいときは「大当り ×」で抜ければよい)。
   Future<void> undo() async {
-    if (_hit || _busy) return; // count が無ければ undoLastCount は no-op
+    if (_hit || _busy) return; // 戻せるものが無ければ undoLast は no-op
     _busy = true;
     try {
-      final removed = await service.undoLastCount(session.id!);
-      if (removed) {
+      final removed = await service.undoLast(session.id!);
+      if (removed != null) {
         _typed = '';
+        _confirm = null;
+        if (removed == EntryType.rebase) _hit = true;
         await load();
       }
     } finally {

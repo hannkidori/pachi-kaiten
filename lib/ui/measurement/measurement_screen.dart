@@ -714,8 +714,13 @@ class _MeasurementScreenState extends State<MeasurementScreen>
 
   // ---------- 異常確認シート ----------
   Widget _confirmSheet(ConfirmPrompt p) {
-    final msg = p.kind == AnomalyKind.negative
-        ? '回転数が増えていません。カウンタの打ち間違いの可能性があります。'
+    // 前回以下の数字は確定させない(入力し直すだけ)。台のカウンタは減らないので、
+    // 通すと負の回転が記録されて回転率が壊れる。
+    final negative = p.kind == AnomalyKind.negative;
+    final msg = negative
+        ? (p.delta == 0
+            ? '前回と同じ数字です。回転数が増えていないため記録できません。'
+            : '前回より小さい数字は記録できません。打ち間違いがないか確認してください。')
         : '1000円あたりの回転数として異常に大きい値です。打ち間違いがないか確認してください。';
     return Stack(
       children: [
@@ -764,6 +769,12 @@ class _MeasurementScreenState extends State<MeasurementScreen>
                 Text(msg,
                     style: AppTheme.sans(
                         size: 11.5, color: AppColors.muted, height: 1.6)),
+                if (negative) ...[
+                  const SizedBox(height: 6),
+                  Text('大当りで数字が戻ったときは「★ 大当り」から入力してください。',
+                      style: AppTheme.sans(
+                          size: 11.5, color: AppColors.hitText, height: 1.6)),
+                ],
                 const SizedBox(height: 16),
                 Row(
                   children: [
@@ -772,12 +783,14 @@ class _MeasurementScreenState extends State<MeasurementScreen>
                       child: _sheetButton('入力し直す',
                           primary: true, onTap: c.confirmRetry),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      flex: 10,
-                      child: _sheetButton('確定する',
-                          primary: false, onTap: c.confirmForce),
-                    ),
+                    if (p.canForce) ...[
+                      const SizedBox(width: 8),
+                      Expanded(
+                        flex: 10,
+                        child: _sheetButton('確定する',
+                            primary: false, onTap: c.confirmForce),
+                      ),
+                    ],
                   ],
                 ),
               ],

@@ -2,7 +2,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../models/entry.dart';
 
-/// 計測イベントの永続化。追記専用で、取消は直前の count 1 件の物理 DELETE のみ。
+/// 計測イベントの永続化。追記専用で、取消は直前 1 件(count / rebase)の物理 DELETE のみ。
 class EntryRepository {
   final Database db;
   EntryRepository(this.db);
@@ -44,13 +44,14 @@ class EntryRepository {
     return Sqflite.firstIntValue(rows) ?? 0;
   }
 
-  /// 直前の 1 件が count のときだけ削除する(start / rebase は戻せない)。
-  /// 削除したら true。
-  Future<bool> deleteLastIfCount(int sessionId) async {
+  /// 直前の 1 件を削除する。対象は count(決定)と rebase(大当り復帰)。
+  /// start はセッションの起点なので戻せない(戻したいときは破棄する)。
+  /// 削除したイベントの種別を返す(何も消さなければ null)。
+  Future<EntryType?> deleteLastUndoable(int sessionId) async {
     final e = await last(sessionId);
-    if (e == null || e.type != EntryType.count) return false;
+    if (e == null || e.type == EntryType.start) return null;
     await db.delete('entries', where: 'id = ?', whereArgs: [e.id]);
-    return true;
+    return e.type;
   }
 
   Future<void> deleteBySession(int sessionId) async {

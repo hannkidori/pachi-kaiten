@@ -87,22 +87,41 @@ void main() {
     expect(stats.bonusCount, 1);
   });
 
-  test('1つ戻すは直前の count のみ削除、start / rebase は戻せない', () async {
+  test('1つ戻すは直前の 1 件(count / rebase)を削除、start は戻せない', () async {
     final s = await service.start(machine: _machine, ballPrice: 4.0, startCounter: 0);
     await service.recordCount(s, counter: 20);
 
-    expect(await service.undoLastCount(s.id!), isTrue);
+    expect(await service.undoLast(s.id!), EntryType.count);
     var ev = await entryRepo.bySession(s.id!);
     expect(ev.length, 1); // start だけ残る
 
     // start は戻せない
-    expect(await service.undoLastCount(s.id!), isFalse);
+    expect(await service.undoLast(s.id!), isNull);
+    expect((await entryRepo.bySession(s.id!)).length, 1);
 
-    // rebase も戻せない
+    // rebase(大当り復帰)は戻せる。復帰後の数字を打ち間違えると、以後の差分が
+    // すべてずれるのに直す手段が無かった。
     await service.recordRebase(s, counter: 300);
-    expect(await service.undoLastCount(s.id!), isFalse);
+    expect(await service.undoLast(s.id!), EntryType.rebase);
     ev = await entryRepo.bySession(s.id!);
-    expect(ev.last.type, EntryType.rebase);
+    expect(ev.length, 1);
+    expect(ev.last.type, EntryType.start);
+  });
+
+  test('大当り復帰を戻すと、大当り回数も起点も元に戻る', () async {
+    final s = await service.start(machine: _machine, ballPrice: 4.0, startCounter: 0);
+    await service.recordCount(s, counter: 20);
+    await service.recordRebase(s, counter: 500); // 5 のつもりで 500 と打った
+    expect((await service.stats(s, _machine)).bonusCount, 1);
+
+    await service.undoLast(s.id!);
+    await service.recordRebase(s, counter: 5); // 打ち直し
+    await service.recordCount(s, counter: 25); // 5 → 25 = 20 回転
+
+    final st = await service.stats(s, _machine);
+    expect(st.bonusCount, 1);
+    expect(st.totalRotations, 40);
+    expect(st.consumedYen, 2000);
   });
 
   test('close で closed になり回収額が入る(任意)', () async {

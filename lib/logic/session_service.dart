@@ -108,9 +108,13 @@ class SessionService {
     );
   }
 
-  /// 1 つ戻す。直前の count 1 件のみ削除(start / rebase は戻せない)。
-  Future<bool> undoLastCount(int sessionId) {
-    return entries.deleteLastIfCount(sessionId);
+  /// 1 つ戻す。直前の 1 件(決定 or 大当り復帰)を削除する。start は戻せない。
+  ///
+  /// 大当り復帰も戻せるようにしてある。復帰後の数字を打ち間違えると、以後の
+  /// 差分がすべてずれるのに直す手段が無かったため。
+  /// 削除したイベントの種別を返す(何も消さなければ null)。
+  Future<EntryType?> undoLast(int sessionId) {
+    return entries.deleteLastUndoable(sessionId);
   }
 
   /// セッションの全イベント(追記順)。画面のキャッシュ再読込に使う。
