@@ -69,15 +69,18 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.4
 
 # ランチャーアイコン: dark/ の素材から iOS(全サイズ) + Android(アダプティブ + レガシー)を生成する。
-# iOS はアルファチャンネル不可のため remove_alpha_ios で除去し、背景色でフラット化する。
+# 素材を差し替えたら `dart run flutter_launcher_icons` で作り直す。
+# - icon-1024.png: 黒地に白の玉と釘。アルファなし(iOS はアルファ不可)。
+# - adaptive-foreground-1024.png: 同じ図形の白だけを残して黒地を透明にしたもの。
+#   Android はこれを 16% 内側に寄せて純黒の背景に重ねるので、丸く切り抜かれても欠けない。
 flutter_launcher_icons:
   android: true
   ios: true
   remove_alpha_ios: true
-  background_color_ios: "#0a0c0e"
+  background_color_ios: "#000000"
   image_path: "dark/icon-1024.png"
-  adaptive_icon_background: "dark/adaptive-background-432.png"
-  adaptive_icon_foreground: "dark/adaptive-foreground-432.png"
+  adaptive_icon_background: "#000000"
+  adaptive_icon_foreground: "dark/adaptive-foreground-1024.png"
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
