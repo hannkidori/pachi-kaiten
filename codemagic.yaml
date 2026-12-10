@@ -26,8 +26,15 @@ workflows:
           # com.pachikaiten.pachikaiten 用の App Store プロビジョニングプロファイルを
           # この参照名で新規アップロードする(ハナジャグ用とは別物)。
           - ios_appstore_profile_pachikaiten
-      flutter: stable
-      xcode: latest
+      # 版を固定する。stable / latest のままだと、ビルドのたびに一度も試して
+      # いない Flutter と Xcode の組み合わせで走ってしまう(2026-12 時点で
+      # latest は Xcode 27.2、stable は Flutter 3.50)。
+      # flutter は手元でテストを通している版に合わせる。上げるときは手元と同時に。
+      # ⚠️ 期限: 2027年4月から App Store は iOS 27 SDK(Xcode 27)が必須。
+      #    それまでに Flutter 3.50 以降 + Xcode 27 + デプロイターゲット iOS 15 へ
+      #    移行し、ここも書き換えること。
+      flutter: 3.47.9
+      xcode: 26.4
       cocoapods: default
     scripts:
       - name: Get Flutter packages
