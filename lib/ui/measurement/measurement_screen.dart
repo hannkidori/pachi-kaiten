@@ -607,7 +607,7 @@ class _MeasurementScreenState extends State<MeasurementScreen>
     );
   }
 
-  /// 1 回の投入金額「1000 ⇅」。タップで 500 / 1000 / 2000 を回す。
+  /// 1 回の投入金額「1000 ⇅」。タップで 500 と 1000 を切り替える。
   Widget _unitButton() {
     final gated = c.isHit;
     return Opacity(

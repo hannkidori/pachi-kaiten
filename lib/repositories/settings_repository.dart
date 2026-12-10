@@ -1,6 +1,10 @@
 import 'package:sqflite/sqflite.dart';
 
 /// アプリ設定(key-value)。加算単位デフォルト・貸玉・スリープ防止など。
+/// 加算単位は 500 / 1000 の 2 択。それ以外(未設定や、廃止した 2000)は 1000 に寄せる。
+/// 2000 を選んだまま更新した人が、選べない値に取り残されないようにする。
+int normalizeAddUnit(int? unit) => unit == 500 ? 500 : 1000;
+
 class SettingsRepository {
   final Database db;
   SettingsRepository(this.db);
@@ -26,7 +30,7 @@ class SettingsRepository {
 
   Future<int> addUnitDefault() async {
     final v = await getString(kAddUnit);
-    return int.tryParse(v ?? '') ?? 1000;
+    return normalizeAddUnit(int.tryParse(v ?? ''));
   }
 
   Future<void> setAddUnitDefault(int unit) =>

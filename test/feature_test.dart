@@ -126,6 +126,13 @@ void main() {
       expect(await settings.keepAwake(), isTrue);
     });
 
+    test('廃止した 2000 が保存されていても 1000 として読む', () async {
+      await settings.setAddUnitDefault(2000);
+      expect(await settings.addUnitDefault(), 1000);
+      await settings.setAddUnitDefault(500);
+      expect(await settings.addUnitDefault(), 500); // 500 はそのまま
+    });
+
     test('1円に変えた後も 4円に戻せる', () async {
       await settings.setBallPrice(1.0);
       expect(await settings.ballPrice(), 1.0);

@@ -8,6 +8,7 @@ import '../logic/session_service.dart';
 import '../models/entry.dart';
 import '../models/machine.dart';
 import '../models/session.dart';
+import '../repositories/settings_repository.dart' show normalizeAddUnit;
 
 /// 異常確認シートの内容。
 class ConfirmPrompt {
@@ -61,7 +62,8 @@ class MeasurementController extends ChangeNotifier {
     required this.service,
     required this.session,
     required this.machine,
-  }) : _unit = session.addUnit;
+  })  // 2000 で始めた計測の続きも 1000 から(記録済みの決定はそのまま残る)。
+      : _unit = normalizeAddUnit(session.addUnit);
 
   @override
   void dispose() {
@@ -147,7 +149,7 @@ class MeasurementController extends ChangeNotifier {
   // ---- 単位 ----
   void cycleUnit() {
     if (_hit) return;
-    _unit = switch (_unit) { 500 => 1000, 1000 => 2000, _ => 500 };
+    _unit = _unit == 500 ? 1000 : 500;
     _notify();
   }
 

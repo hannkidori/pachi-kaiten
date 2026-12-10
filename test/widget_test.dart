@@ -258,19 +258,37 @@ void main() {
       expect(c.stats.totalRotations, before + 30);
     });
 
-    test('投入金額は 500 → 1000 → 2000 と回る', () async {
+    test('2000 で始めていた計測の続きは 1000 から。記録済みの決定は変えない', () async {
+      final session = await service.start(
+          machine: _machine, ballPrice: 4.0, startCounter: 0, addUnit: 2000);
+      await service.recordCount(session, counter: 40); // 以前の 2000円分の決定
+      final c = MeasurementController(
+          service: service, session: session, machine: _machine);
+      await c.load();
+
+      expect(c.unit, 1000);
+      expect(c.stats.consumedYen, 2000); // 過去の記録はそのまま
+      expect(c.stats.rotationRate, closeTo(20.0, 1e-9));
+
+      type(c, '60');
+      await c.commit();
+      expect((await entryRepo.bySession(session.id!)).last.yen, 1000);
+      expect(c.stats.consumedYen, 3000);
+    });
+
+    test('投入金額は 1000 と 500 を行き来する(2000 は廃止)', () async {
       final c = await startController();
       expect(c.unit, 1000);
       expect(c.unitChipLabel, '1000');
       expect(c.commitSubLabel, '+1000円');
 
       c.cycleUnit();
-      expect(c.unit, 2000);
-      expect(c.unitChipLabel, '2000');
-      expect(c.commitSubLabel, '+2000円');
-
+      expect(c.unit, 500);
+      c.cycleUnit();
+      expect(c.unit, 1000); // 2000 には進まない
       c.cycleUnit();
       expect(c.unit, 500);
+      expect(c.unitChipLabel, '500');
       expect(c.commitSubLabel, '+500円');
 
       // 500円単位の決定は yen=500 で記録される。
