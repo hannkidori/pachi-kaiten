@@ -387,14 +387,26 @@ void main() {
 
   // ---- グラフの色ルール ----
   group('グラフの色ルール(確定済みは判定色)', () {
-    test('ボーダー以上はティール、未満は赤。シアン(accent)は使わない', () {
+    test('ボーダー以上はミント、未満は赤。ボーダー比のピルと同じ色を使う', () {
       const border = 16.5;
-      expect(chartBarColor(20.0, border), chartBarAbove); // 以上=ティール
+      expect(chartBarColor(20.0, border), chartBarAbove); // 以上=ミント
       expect(chartBarColor(16.5, border), chartBarAbove); // ちょうどは以上扱い
       expect(chartBarColor(15.0, border), chartBarBelow); // 未満=赤
-      // 確定済みの棒がシアンのハイライトになることはない。
-      expect(chartBarColor(20.0, border), isNot(AppColors.accent));
-      expect(chartBarColor(15.0, border), isNot(AppColors.accent));
+      // グラフだけ別の緑・赤にしない(以前は 0xFF26C6A8 / 0xFFF25A4B だった)。
+      expect(chartBarAbove, AppColors.up);
+      expect(chartBarBelow, AppColors.down);
+    });
+
+    test('機種なしは灰色で、最新の 1 本だけ明るい', () {
+      const bar = ChartBar(rotations: 20, complete: true);
+      expect(barColorFor(bar, hasBorder: false, border: 0), chartBarNeutral);
+      expect(barColorFor(bar, hasBorder: false, border: 0, latest: true),
+          chartBarNeutralLatest);
+      expect(chartBarNeutralLatest, isNot(chartBarNeutral));
+      expect(labelColorFor(bar, hasBorder: false, border: 0, latest: true),
+          chartLabelNeutralLatest);
+      // 黒地でも見える明るさ(以前は白の 16% で、輝度を下げると消えた)。
+      expect(chartBarNeutral.computeLuminance(), greaterThan(0.08));
     });
 
     test('ラベル色も同じ判定に従う', () {
@@ -420,9 +432,13 @@ void main() {
       const border = 16.5;
       const above = ChartBar(rotations: 20, complete: true);
       const below = ChartBar(rotations: 15, complete: true);
-      // 最新かどうかで色は変えない(シアンのハイライトは廃止)。
+      // ボーダーがあるときは、最新かどうかで色を変えない(色軸は判定に使う)。
       expect(barColorFor(above, hasBorder: true, border: border), chartBarAbove);
       expect(barColorFor(below, hasBorder: true, border: border), chartBarBelow);
+      expect(barColorFor(above, hasBorder: true, border: border, latest: true),
+          chartBarAbove);
+      expect(barColorFor(below, hasBorder: true, border: border, latest: true),
+          chartBarBelow);
     });
   });
 
@@ -856,18 +872,51 @@ void main() {
       await type(tester, '10000');
       expect(find.text('10,000円'), findsOneWidget); // 桁区切りを入れる
       expect(find.text('投資と回収の両方で収支を記録します'), findsOneWidget);
-      expect(find.text('終了する'), findsOneWidget); // CTA はまだ収支なし
+      // 確定操作はテンキーの左列。投資の入力中は「次へ」で回収に進む。
+      expect(find.text('次へ'), findsOneWidget);
+      expect(find.text('終了する'), findsNothing); // 下の大きなボタンは出さない
 
-      // 回収欄をタップして 4000 → 収支 −6,000円
-      await tester.tap(find.text('回収'));
+      await tester.tap(find.text('次へ'));
       await tester.pump();
       await type(tester, '4000');
       expect(find.text('収支 −6,000円'), findsOneWidget); // マイナスは U+2212
+      expect(find.text('収支を記録'), findsOneWidget); // 左列のキーの添え書き
 
-      await tester.tap(find.text('終了する(＋収支を記録)'));
+      await tester.tap(find.text('終了\nする'));
       await tester.pumpAndSettle();
       expect(result!.invest, 10000);
       expect(result!.recovery, 4000);
+    });
+
+    testWidgets('欄をタップしても入力先を切り替えられる', (tester) async {
+      await open(tester);
+      await tester.tap(find.text('収支を記録'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('回収'));
+      await tester.pump();
+      await type(tester, '4000');
+      await tester.tap(find.text('投資'));
+      await tester.pump();
+      await type(tester, '10000');
+      await tester.tap(find.text('次へ'));
+      await tester.pump();
+      await tester.tap(find.text('終了\nする'));
+      await tester.pumpAndSettle();
+      expect(result!.invest, 10000);
+      expect(result!.recovery, 4000);
+    });
+
+    testWidgets('開いたあと片方だけで終了すると、収支は記録しない', (tester) async {
+      await open(tester);
+      await tester.tap(find.text('収支を記録'));
+      await tester.pumpAndSettle();
+      await type(tester, '10000');
+      await tester.tap(find.text('次へ'));
+      await tester.pump();
+      await tester.tap(find.text('終了\nする'));
+      await tester.pumpAndSettle();
+      expect(result, isNotNull);
+      expect(result!.hasSettlement, isFalse);
     });
 
     testWidgets('何も入れずに終了すると収支なし(履歴だけ残す)', (tester) async {

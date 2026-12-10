@@ -148,3 +148,13 @@ class AppTheme {
     );
   }
 }
+
+/// ボトムシートの下端の余白。
+///
+/// ホームバー(ジェスチャー操作の横棒)がある端末では、その高さぶんを足す。
+/// 足さないと、シート最下部の文字やボタンがホームバーに重なって押しにくい。
+/// ホームバーの無い端末では [base] のまま(従来と同じ見た目)。
+double sheetBottomPadding(BuildContext context, double base) {
+  final inset = MediaQuery.viewPaddingOf(context).bottom;
+  return inset > 0 ? inset + 12 : base;
+}

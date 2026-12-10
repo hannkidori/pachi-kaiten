@@ -3,7 +3,8 @@ import 'package:sqflite/sqflite.dart';
 import '../models/trace.dart';
 
 /// 履歴ログの永続化。セッション終了時に 1 行追記し、履歴は新しい順で読む。
-/// 編集はできず、削除のみ(履歴画面の行タップ)。
+/// 編集はできず、削除のみ(履歴の詳細から)。
+/// 削除しても元の計測イベントは残す(レビュー依頼の決定回数に数えているため)。
 class TraceRepository {
   final Database db;
   TraceRepository(this.db);

@@ -5,6 +5,7 @@ import '../../services/app_services.dart';
 import '../../theme/app_theme.dart';
 import '../start/machine_sheets.dart';
 import '../widgets/dashed_border.dart';
+import '../widgets/app_back_button.dart';
 
 /// 機種マスタの管理画面。登録・編集・削除をここに集約する。
 ///
@@ -106,13 +107,10 @@ class _MachinesScreenState extends State<MachinesScreen> {
 
   Widget _topBar() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 6, 20, 10),
+      padding: const EdgeInsets.fromLTRB(0, 8, 20, 12),
       child: Row(
         children: [
-          IconButton(
-            onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back, color: AppColors.textDim),
-          ),
+          const AppBackButton(),
           Text('機種', style: AppTheme.sans(size: 16, weight: FontWeight.w700)),
           const Spacer(),
           if (_machines.isNotEmpty)
@@ -144,7 +142,7 @@ class _MachinesScreenState extends State<MachinesScreen> {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(9),
-            borderSide: const BorderSide(color: Color(0x5956D9F0)),
+            borderSide: const BorderSide(color: AppColors.accentBorderSoft),
           ),
         ),
       ),

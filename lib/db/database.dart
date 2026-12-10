@@ -1,6 +1,9 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../logic/rotation_calc.dart';
+import '../models/entry.dart';
+
 /// アプリの sqflite データベース。スキーマ定義と接続の入口のみを担う。
 /// クエリは各リポジトリ層(machine_repo など)から [db] を通して行う。
 ///
@@ -15,7 +18,9 @@ class AppDatabase {
   /// 現在のスキーマバージョン。
   /// v5: クイック計測対応で machine_id / machine_name を nullable 化。
   /// v6: 履歴にボーダー差分(border_diff)を追加(ホームの前回比ヒーロー用)。
-  static const _dbVersion = 7;
+  /// v7: 収支を「回収 − 投資」に変更(invest_yen)。
+  /// v8: 履歴から元の計測(session_id)をたどれるようにした(履歴の詳細用)。
+  static const _dbVersion = 8;
 
   /// 「ここから先はデータを引き継ぐ」基準バージョン。
   ///
@@ -38,7 +43,68 @@ class AppDatabase {
       await db.execute('ALTER TABLE traces ADD COLUMN invest_yen INTEGER');
       await db.execute('UPDATE traces SET pl_yen = NULL');
     },
+    // 履歴の詳細で「千円ごとの回転」を見せるため、履歴に元のセッションの id を持たせる。
+    // 計測イベント(entries)は終了後も消していないので、これまでの履歴もたどり直せる。
+    8: (db) async {
+      await db.execute('ALTER TABLE traces ADD COLUMN session_id INTEGER');
+      await linkTracesToSessions(db);
+    },
   };
+
+  /// session_id が空の履歴を、元のセッションに結び付ける(v8 への移行用)。
+  ///
+  /// 履歴は「セッションを closed にした直後」に書かれるので、同じ日付で、閉じた
+  /// 時刻が履歴の作成時刻の直前([_linkWindow] 以内)のセッションが元になる。
+  /// 取り違えを避けるため、イベントから計算し直した総回転・消化額が履歴と一致
+  /// したときだけ結び付ける。一致しない履歴は空のまま残す(詳細に内訳が出ない
+  /// だけで、履歴そのものは変わらない)。結び付けた件数を返す。
+  static Future<int> linkTracesToSessions(Database db) async {
+    final traces = await db.query('traces',
+        columns: ['id', 'date', 'created_at', 'total_rotations', 'consumed_yen'],
+        where: 'session_id IS NULL',
+        orderBy: 'id ASC');
+    if (traces.isEmpty) return 0;
+    final sessions = await db.query('sessions',
+        columns: ['id', 'date', 'closed_at'],
+        where: "state = 'closed' AND closed_at IS NOT NULL");
+    final used = <int>{};
+    var linked = 0;
+    for (final t in traces) {
+      final created = DateTime.tryParse(t['created_at'] as String? ?? '');
+      if (created == null) continue;
+      int? best;
+      Duration? bestGap;
+      for (final s in sessions) {
+        final sid = (s['id'] as num).toInt();
+        if (used.contains(sid) || s['date'] != t['date']) continue;
+        final closed = DateTime.tryParse(s['closed_at'] as String? ?? '');
+        if (closed == null) continue;
+        final gap = created.difference(closed);
+        if (gap.isNegative || gap > _linkWindow) continue;
+        if (bestGap == null || gap < bestGap) {
+          best = sid;
+          bestGap = gap;
+        }
+      }
+      if (best == null) continue;
+      final rows = await db.query('entries',
+          where: 'session_id = ?', whereArgs: [best], orderBy: 'id ASC');
+      final stats =
+          computeStats(entries: rows.map(Entry.fromMap).toList(), border: 0);
+      if (stats.totalRotations != (t['total_rotations'] as num).toInt() ||
+          stats.consumedYen != (t['consumed_yen'] as num).toInt()) {
+        continue;
+      }
+      await db.update('traces', {'session_id': best},
+          where: 'id = ?', whereArgs: [t['id']]);
+      used.add(best);
+      linked++;
+    }
+    return linked;
+  }
+
+  /// 「閉じた直後」とみなす幅。実際の差は数ミリ秒だが、端末が重い場合に備えて広めに取る。
+  static const _linkWindow = Duration(seconds: 10);
 
   Database? _db;
 
@@ -163,6 +229,7 @@ class AppDatabase {
       bonus_count INTEGER NOT NULL,
       invest_yen INTEGER,
       pl_yen INTEGER,
+      session_id INTEGER, -- 元の計測。古い履歴や結び付けられなかったものは NULL
       created_at TEXT NOT NULL
     )
     ''',

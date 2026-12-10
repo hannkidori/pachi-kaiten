@@ -4,37 +4,48 @@ import '../../logic/rotation_calc.dart';
 import '../../theme/app_theme.dart';
 
 // グラフの色ルール(確定済み区間はボーダー判定色)。
-// 判定ルール: ボーダー以上=ティール / 未満=赤。最新かどうかは色で示さない
-// (最新は常に右端にあるため位置で判別でき、色軸をボーダー判定に一本化する)。
-const Color chartBarAbove = Color(0xFF26C6A8); // ボーダー以上(ティール・不透明で視認強化)
-const Color chartBarBelow = Color(0xFFF25A4B); // ボーダー未満(赤・不透明で視認強化)
-const Color chartBarNeutral = Color(0x29FFFFFF); // クイック計測(判定なし)
+// 判定ルール: ボーダー以上=ミント / 未満=赤。アプリのほかの場所(ボーダー比の
+// ピルなど)と同じ色を使う。ボーダーがあるときは、最新かどうかを色で示さない
+// (最新は常に右端にあり、色軸をボーダー判定に一本化する)。
+const Color chartBarAbove = AppColors.up; // ボーダー以上(ミント)
+const Color chartBarBelow = AppColors.down; // ボーダー未満(赤)
+// 機種なし(判定なし)。黒地で輝度を下げても見える明るさにする。色軸が空いて
+// いるので、最新の 1 本だけ一段明るくして「いま入れた棒」を示す。
+const Color chartBarNeutral = AppColors.mutedDark;
+const Color chartBarNeutralLatest = AppColors.muted;
 const Color chartBarPartial = Color(0x30FFFFFF); // 未完成(500円分)= 半透明ニュートラル
-const Color chartLabelAbove = Color(0xFF5A7A82);
+const Color chartLabelAbove = AppColors.muted;
 const Color chartLabelBelow = AppColors.downDim;
+const Color chartLabelNeutral = AppColors.muted;
+const Color chartLabelNeutralLatest = AppColors.textStrong;
 const Color chartLabelPartial = Color(0x66FFFFFF); // 未完成の数字 = 減光
 
-/// 確定済み区間の棒色。ボーダー以上=ティール / 未満=赤。
+/// 確定済み区間の棒色。ボーダー以上=ミント / 未満=赤。
 Color chartBarColor(double ratePer1000, double border) {
   return ratePer1000 < border ? chartBarBelow : chartBarAbove;
 }
 
-/// 確定済み区間の数値ラベル色(現金・持ち玉共通)。
+/// 確定済み区間の数値ラベル色。
 Color chartLabelColor(double ratePer1000, double border) =>
     ratePer1000 < border ? chartLabelBelow : chartLabelAbove;
 
 /// 棒の色(表示専用)。未完成(500円分)は判定せず半透明ニュートラル。
-/// 完成棒はボーダー判定色(超過=ティール / 未満=赤。クイックはニュートラル)。
-/// 最新かどうかは色で示さない(常に右端にあるため位置で判別できる)。
-Color barColorFor(ChartBar b, {required bool hasBorder, required double border}) {
+/// 完成棒はボーダー判定色(以上=ミント / 未満=赤)。機種なしは灰色で、
+/// [latest] の 1 本だけ明るくする。
+Color barColorFor(ChartBar b,
+    {required bool hasBorder, required double border, bool latest = false}) {
   if (!b.complete) return chartBarPartial;
-  return hasBorder ? chartBarColor(b.rotations.toDouble(), border) : chartBarNeutral;
+  if (hasBorder) return chartBarColor(b.rotations.toDouble(), border);
+  return latest ? chartBarNeutralLatest : chartBarNeutral;
 }
 
-/// 棒の下の数値ラベル色(表示専用)。未完成は減光、完成は判定色(クイックは muted)。
-Color labelColorFor(ChartBar b, {required bool hasBorder, required double border}) {
+/// 棒の下の数値ラベル色(表示専用)。未完成は減光、完成は判定色。
+/// 機種なしは灰色で、[latest] の 1 本だけ明るくする。
+Color labelColorFor(ChartBar b,
+    {required bool hasBorder, required double border, bool latest = false}) {
   if (!b.complete) return chartLabelPartial;
-  return hasBorder ? chartLabelColor(b.rotations.toDouble(), border) : AppColors.mutedDark;
+  if (hasBorder) return chartLabelColor(b.rotations.toDouble(), border);
+  return latest ? chartLabelNeutralLatest : chartLabelNeutral;
 }
 
 /// 「千円ごとの回転」グラフ。
@@ -47,7 +58,16 @@ class RotationChart extends StatelessWidget {
   final RotationStats stats;
   final ScrollController? controller;
 
-  const RotationChart({super.key, required this.stats, this.controller});
+  /// 機種なしのとき、最新の棒を一段明るくするか。計測中は true。
+  /// 終わった記録を見る画面(履歴の詳細)では「最新」に意味が無いので false。
+  final bool highlightLatest;
+
+  const RotationChart({
+    super.key,
+    required this.stats,
+    this.controller,
+    this.highlightLatest = true,
+  });
 
   static const double _label = 16;
   static const double _barGap = 6;
@@ -118,6 +138,7 @@ class RotationChart extends StatelessWidget {
                         labelH: label,
                         barGap: barGap,
                         markers: data.markers,
+                        highlightLatest: highlightLatest,
                       ),
                     ),
                 ],
@@ -141,6 +162,7 @@ class _Bars extends StatelessWidget {
 
   /// 大当りマーカーの位置(棒本数基準)。
   final List<int> markers;
+  final bool highlightLatest;
 
   const _Bars({
     required this.bars,
@@ -151,6 +173,7 @@ class _Bars extends StatelessWidget {
     required this.labelH,
     required this.barGap,
     required this.markers,
+    required this.highlightLatest,
   });
 
   static const double _barW = 22;
@@ -180,7 +203,8 @@ class _Bars extends StatelessWidget {
         }
       }
       if (p < bars.length) {
-        add(_bar(bars[p]), _label(bars[p]));
+        final latest = highlightLatest && p == bars.length - 1;
+        add(_bar(bars[p], latest), _label(bars[p], latest));
       }
     }
 
@@ -204,12 +228,13 @@ class _Bars extends StatelessWidget {
     );
   }
 
-  Widget _bar(ChartBar b) {
+  Widget _bar(ChartBar b, bool latest) {
     // 高さ・数字・色はすべて b.rotations を基準にする(3つが同じ基準)。
     // 完成棒は 1000 円分なので回転数=千円あたり回転率。未完成棒は 500 円分の
     // 生の回転数のまま低く描き、ボーダー判定はしない。
     final h = (b.rotations / maxV * barArea).clamp(0.0, barArea);
-    final color = barColorFor(b, hasBorder: hasBorder, border: border);
+    final color =
+        barColorFor(b, hasBorder: hasBorder, border: border, latest: latest);
     return Container(
       width: _barW,
       height: h,
@@ -220,8 +245,9 @@ class _Bars extends StatelessWidget {
     );
   }
 
-  Widget _label(ChartBar b) {
-    final color = labelColorFor(b, hasBorder: hasBorder, border: border);
+  Widget _label(ChartBar b, bool latest) {
+    final color =
+        labelColorFor(b, hasBorder: hasBorder, border: border, latest: latest);
     return SizedBox(
       width: _barW,
       child: Text(

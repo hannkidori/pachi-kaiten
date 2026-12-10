@@ -32,6 +32,14 @@ String fmtDiff(double? v) {
   return '$sign${v.abs().toStringAsFixed(1)}';
 }
 
+/// 年つきの日付と曜日。'2026-07-22' → '2026/7/22(水)'。履歴の詳細の見出し用。
+String fmtLongDate(String yyyyMmDd) {
+  final d = DateTime.tryParse(yyyyMmDd);
+  if (d == null) return yyyyMmDd;
+  const wd = ['月', '火', '水', '木', '金', '土', '日'];
+  return '${d.year}/${d.month}/${d.day}(${wd[d.weekday - 1]})';
+}
+
 /// 履歴の短い日付。'2026-07-22' → '7/22'。
 String fmtShortDate(String yyyyMmDd) {
   final d = DateTime.tryParse(yyyyMmDd);

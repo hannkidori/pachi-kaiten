@@ -167,7 +167,7 @@ InputDecoration _fieldDeco(String hint) => InputDecoration(
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(9),
-        borderSide: const BorderSide(color: Color(0x596BCBDD)),
+        borderSide: const BorderSide(color: AppColors.accentBorderSoft),
       ),
     );
 
@@ -292,7 +292,9 @@ class _MachineFormSheetState extends State<_MachineFormSheet> {
           border: Border(top: BorderSide(color: AppColors.border)),
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        // キーボードが出ている間は、その上に載るのでホームバーぶんは足さない。
+        padding: EdgeInsets.fromLTRB(
+            20, 12, 20, bottom > 0 ? 24 : sheetBottomPadding(context, 24)),
         child: SingleChildScrollView(
           // 画面の半分までは開く(内容にぴったり張り付いた窮屈な見た目にしない)。
           child: ConstrainedBox(
@@ -564,7 +566,8 @@ class _BorderPromptSheetState extends State<_BorderPromptSheet> {
       padding: EdgeInsets.only(bottom: bottom),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        padding: EdgeInsets.fromLTRB(
+            20, 12, 20, bottom > 0 ? 20 : sheetBottomPadding(context, 20)),
         decoration: _sheetDeco(),
         // キーボードが出た状態でも収まらない場合はスクロールで逃がす
         // (小さい画面 / 文字拡大でシートが溢れるのを防ぐ)。
@@ -702,7 +705,8 @@ class _MachineEditSheetState extends State<_MachineEditSheet> {
       padding: EdgeInsets.only(bottom: bottom),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        padding: EdgeInsets.fromLTRB(
+            20, 12, 20, bottom > 0 ? 20 : sheetBottomPadding(context, 20)),
         decoration: _sheetDeco(),
         // キーボードが出た状態でも収まらない場合はスクロールで逃がす
         // (小さい画面 / 文字拡大でシートが溢れるのを防ぐ)。
@@ -812,7 +816,8 @@ class _StartCounterSheetState extends State<_StartCounterSheet> {
         border: Border(top: BorderSide(color: AppColors.border)),
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+      // 最下部の「数字を入れずにスタート」がホームバーに重ならないようにする。
+      padding: EdgeInsets.fromLTRB(20, 12, 20, sheetBottomPadding(context, 18)),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,

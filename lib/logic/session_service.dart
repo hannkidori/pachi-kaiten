@@ -190,6 +190,7 @@ class SessionService {
       bonusCount: stats.bonusCount,
       investYen: invest,
       plYen: (invest == null || recovery == null) ? null : recovery - invest,
+      sessionId: session.id, // 履歴の詳細から千円ごとの回転をたどるため
       createdAt: _iso(now),
     );
     final id = await traces.insert(trace);
@@ -204,6 +205,7 @@ class SessionService {
       bonusCount: trace.bonusCount,
       investYen: trace.investYen,
       plYen: trace.plYen,
+      sessionId: trace.sessionId,
       createdAt: trace.createdAt,
     );
   }

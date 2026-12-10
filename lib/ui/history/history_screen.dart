@@ -4,9 +4,12 @@ import '../../models/trace.dart';
 import '../../services/app_services.dart';
 import '../../theme/app_theme.dart';
 import '../../util/format.dart';
+import '../widgets/app_back_button.dart';
+import 'history_detail_screen.dart';
 
 /// 履歴。セッション終了時に自動保存された 1 行レコードの時系列リスト(新しい順)。
-/// 集計・グラフ・フィルタ・編集は一切なし。行タップで削除のみ。
+/// 集計・フィルタ・編集はなし。行タップで詳細(千円ごとの回転・内訳)を開く。
+/// 削除は詳細から行う(行タップで即「削除しますか」にすると誤って消しやすい)。
 class HistoryScreen extends StatefulWidget {
   final AppServices services;
   const HistoryScreen({super.key, required this.services});
@@ -35,71 +38,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
     });
   }
 
-  Future<void> _delete(Trace t) async {
-    final ok = await _showDeleteSheet(t);
-    if (ok == true && t.id != null) {
-      await s.traces.delete(t.id!);
-      await _load();
-    }
-  }
-
-  /// 削除確認シート(編集・詳細・共有なし。削除確認のみ)。
-  Future<bool?> _showDeleteSheet(Trace t) {
-    return showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: const Color(0xC2060810),
-      builder: (_) => Container(
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          border: Border(top: BorderSide(color: Color(0x1FFFFFFF))),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('この履歴を削除しますか',
-                style: AppTheme.sans(size: 14, weight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            Text('削除した履歴は元に戻せません',
-                style: AppTheme.sans(size: 12, color: AppColors.muted)),
-            const SizedBox(height: 18),
-            GestureDetector(
-              onTap: () => Navigator.pop(context, true),
-              child: Container(
-                height: 52,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: const Color(0x1FF06A5D),
-                  border: Border.all(color: const Color(0x59F06A5D)),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Text('削除する',
-                    style: AppTheme.sans(
-                        size: 15, weight: FontWeight.w700, color: AppColors.down)),
-              ),
-            ),
-            const SizedBox(height: 10),
-            GestureDetector(
-              onTap: () => Navigator.pop(context, false),
-              child: Container(
-                height: 50,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  border: Border.all(color: const Color(0x2EFFFFFF)),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text('キャンセル',
-                    style: AppTheme.sans(size: 13.5, color: AppColors.textStrong)),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  /// 詳細を開く。詳細で削除されたら(true が返る)一覧を読み直す。
+  Future<void> _openDetail(Trace t) async {
+    final deleted = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => HistoryDetailScreen(services: s, trace: t),
+    ));
+    if (deleted == true) await _load();
   }
 
   @override
@@ -126,13 +70,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   Widget _topBar() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 6, 20, 10),
+      padding: const EdgeInsets.fromLTRB(0, 8, 20, 12),
       child: Row(
         children: [
-          IconButton(
-            onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back, color: AppColors.textDim),
-          ),
+          const AppBackButton(),
           Text('履歴', style: AppTheme.sans(size: 16, weight: FontWeight.w700)),
           const Spacer(),
           if (_traces.isNotEmpty)
@@ -190,56 +131,90 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   Widget _traceRow(Trace t) {
     final isQuick = t.machineName == null;
+    final diff = t.borderDiff;
     return GestureDetector(
-      onTap: () => _delete(t),
+      onTap: () => _openDetail(t),
       behavior: HitTestBehavior.opaque,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+        padding: const EdgeInsets.fromLTRB(13, 12, 10, 12),
         decoration: BoxDecoration(
           border: Border.all(color: AppColors.border),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: [
-            // 1 段目: 日付 + 機種名。
-            Row(
-              children: [
-                Text(fmtShortDate(t.date),
-                    style: AppTheme.mono(size: 13, color: AppColors.muted)),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(t.machineName ?? '計測',
-                      style: AppTheme.sans(
-                          size: 13,
-                          weight: FontWeight.w500,
-                          color: isQuick ? AppColors.muted : AppColors.text),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
-                ),
-              ],
-            ),
-            const SizedBox(height: 5),
-            // 2 段目: 回転率(主役)・回転・収支。
-            Text.rich(
-              TextSpan(children: [
-                TextSpan(
-                    text: '${fmtRate(t.rotationRate)}回/k',
-                    style: AppTheme.mono(
-                        size: 14, weight: FontWeight.w600, color: AppColors.text)),
-                TextSpan(
-                    text: '・${t.totalRotations}回転',
-                    style: AppTheme.mono(size: 12, color: AppColors.muted)),
-                if (t.plYen != null)
-                  TextSpan(
-                    text: '・${fmtSignedNum(t.plYen!)}円',
-                    style: AppTheme.mono(
-                        size: 12,
-                        weight: FontWeight.w600,
-                        color: t.plYen! >= 0 ? AppColors.up : AppColors.down),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 1 段目: 日付 + 機種名。
+                  Row(
+                    children: [
+                      Text(fmtShortDate(t.date),
+                          style:
+                              AppTheme.mono(size: 13, color: AppColors.muted)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(t.machineName ?? '機種なし',
+                            style: AppTheme.sans(
+                                size: 13,
+                                weight: FontWeight.w500,
+                                color:
+                                    isQuick ? AppColors.muted : AppColors.text),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis),
+                      ),
+                    ],
                   ),
-              ]),
+                  const SizedBox(height: 5),
+                  // 2 段目: 回転率(主役)・ボーダー差・回転・収支。
+                  // 文字を大きくする設定でも 1 行に収める(折り返さない)。
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text.rich(
+                      TextSpan(children: [
+                        TextSpan(
+                            text: '${fmtRate(t.rotationRate)}回/k',
+                            style: AppTheme.mono(
+                                size: 14,
+                                weight: FontWeight.w600,
+                                color: AppColors.text)),
+                        // ボーダーとの差。どの台が良かったかを一覧で見比べられる。
+                        if (diff != null)
+                          TextSpan(
+                              text: ' ${fmtDiff(diff)}',
+                              style: AppTheme.mono(
+                                  size: 12,
+                                  weight: FontWeight.w600,
+                                  color: diff >= 0
+                                      ? AppColors.up
+                                      : AppColors.down)),
+                        TextSpan(
+                            text: '・${t.totalRotations}回転',
+                            style: AppTheme.mono(
+                                size: 12, color: AppColors.muted)),
+                        if (t.plYen != null)
+                          TextSpan(
+                            text: '・${fmtSignedNum(t.plYen!)}円',
+                            style: AppTheme.mono(
+                                size: 12,
+                                weight: FontWeight.w600,
+                                color: t.plYen! >= 0
+                                    ? AppColors.up
+                                    : AppColors.down),
+                          ),
+                      ]),
+                      maxLines: 1,
+                      softWrap: false,
+                    ),
+                  ),
+                ],
+              ),
             ),
+            // 行をタップすると詳細が開くことを示す。
+            const SizedBox(width: 6),
+            const Icon(Icons.chevron_right, size: 18, color: AppColors.faint),
           ],
         ),
       ),

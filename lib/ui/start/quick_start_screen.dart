@@ -6,6 +6,7 @@ import '../widgets/counter_field.dart';
 import '../widgets/numpad.dart';
 import 'machine_sheets.dart';
 import 'start_screen.dart';
+import '../widgets/app_back_button.dart';
 
 /// クイック計測の打ち始め入力。機種選択を経由せず、打ち始めカウンタだけ入れて
 /// 即開始する(machine_id = null)。ホームの主役「計測スタート」から遷移する。
@@ -98,13 +99,10 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
 
   Widget _topBar() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 6, 20, 6),
+      padding: const EdgeInsets.fromLTRB(0, 8, 20, 8),
       child: Row(
         children: [
-          IconButton(
-            onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back, color: AppColors.textDim),
-          ),
+          const AppBackButton(),
           Text('計測を始める',
               style: AppTheme.sans(size: 16, weight: FontWeight.w700)),
           const Spacer(),
@@ -130,13 +128,8 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0x4756D9F0)), // rgba(86,217,240,0.28)
-        gradient: const RadialGradient(
-          center: Alignment(0, -1), // 50% 0%
-          radius: 1.3, // 130%
-          colors: [Color(0x1756D9F0), Color(0x0056D9F0)], // 0.09 → 0
-          stops: [0, 0.72],
-        ),
+        // 枠はミント。面は光らせない(以前のシアンのグラデーションは外した)。
+        border: Border.all(color: AppColors.accentBorderSoft),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -147,13 +140,13 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
               style: AppTheme.sans(
                   size: 15,
                   weight: FontWeight.w700,
-                  color: const Color(0xFFF1ECE3))),
+                  color: AppColors.text)),
           const SizedBox(height: 12),
           Text('機種を選ばずに、回転率だけを計測します。',
               style: AppTheme.sans(
-                  size: 12, height: 1.6, color: const Color(0xFF96A1AB))),
+                  size: 12, height: 1.6, color: AppColors.muted)),
           const SizedBox(height: 12),
-          Container(height: 1, color: const Color(0x14FFFFFF)),
+          Container(height: 1, color: AppColors.hairFaint),
           const SizedBox(height: 12),
           // できること = 〇(アクセント) / できないこと = ✖(ニュートラル)。
           _cardBullet(Icons.circle_outlined, AppColors.accent, '回転率・総回転・グラフ'),
@@ -192,7 +185,7 @@ class _QuickStartScreenState extends State<QuickStartScreen> {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0x7356D9F0)), // 0.45
+                  border: Border.all(color: AppColors.accentBorderSoft),
                 ),
                 child: Text('i',
                     style: AppTheme.sans(

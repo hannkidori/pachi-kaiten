@@ -12,6 +12,7 @@ import '../../util/format.dart';
 import '../../models/session.dart';
 import '../start/quick_start_screen.dart';
 import '../start/start_screen.dart';
+import '../widgets/border_diff_pill.dart';
 import '../widgets/counter_field.dart';
 import '../widgets/numpad.dart';
 import 'end_sheets.dart';
@@ -156,7 +157,7 @@ class _MeasurementScreenState extends State<MeasurementScreen>
       final st = c.stats;
       final result = await showSettlementSheet(
         context,
-        machineName: c.machine?.name ?? '計測',
+        machineName: c.machine?.name ?? '機種なし',
         rateStr: fmtRate(st.rotationRate),
         totalSpins: st.totalRotations,
       );
@@ -182,7 +183,7 @@ class _MeasurementScreenState extends State<MeasurementScreen>
     try {
       final choice = await showResetSheet(
         context,
-        machineName: c.machine?.name ?? '計測',
+        machineName: c.machine?.name ?? '機種なし',
         isQuick: c.isQuick,
       );
       if (choice == null || !mounted) return; // シート外タップ = キャンセル
@@ -490,7 +491,10 @@ class _MeasurementScreenState extends State<MeasurementScreen>
           ),
         ),
         const SizedBox(height: 12),
-        if (c.hasBorder) _diffPill(st) else _noBorderPill(),
+        if (c.hasBorder)
+          BorderDiffPill(diff: st.borderDiff, border: st.border)
+        else
+          _noBorderPill(),
       ],
     );
   }
@@ -515,47 +519,6 @@ class _MeasurementScreenState extends State<MeasurementScreen>
       ),
     );
   }
-
-  /// ボーダー比。差分と基準値を 1 本のピルに収める(面は光らせない)。
-  Widget _diffPill(RotationStats st) {
-    final diff = st.borderDiff;
-    final Color color;
-    final Color border;
-    final String arrow;
-    if (diff == null) {
-      color = AppColors.mutedDark;
-      border = AppColors.border;
-      arrow = '';
-    } else if (diff >= 0) {
-      color = AppColors.up;
-      border = AppColors.upBorder;
-      arrow = '▲ ';
-    } else {
-      color = AppColors.down;
-      border = AppColors.downBorder;
-      arrow = '▼ ';
-    }
-    return Container(
-      height: 30,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        border: Border.all(color: border),
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(diff == null ? '--' : '$arrow${fmtDiff(diff)}',
-              style: AppTheme.mono(
-                  size: 13, weight: FontWeight.w700, color: color)),
-          const SizedBox(width: 8),
-          Text('ボーダー ${st.border.toStringAsFixed(1)}',
-              style: AppTheme.mono(size: 13, color: AppColors.muted)),
-        ],
-      ),
-    );
-  }
-
 
   // ---------- 操作エリア ----------
 

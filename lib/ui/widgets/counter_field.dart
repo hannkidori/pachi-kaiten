@@ -38,7 +38,7 @@ class CounterField extends StatelessWidget {
         ? const Color(0xCCF06A5D)
         : rebase
             ? const Color(0x8CD9A85C)
-            : const Color(0x5956D9F0);
+            : AppColors.accentBorderSoft;
 
     return SizedBox(
       height: height,
@@ -150,7 +150,7 @@ String displayCounter(String typed) {
 /// カーソルを指す Key(テストから存在を確認するため)。
 const Key kCounterCursorKey = ValueKey('counter-cursor');
 
-/// 点滅カーソル(1.1s)。色は状態で切替(通常=シアン / 復帰=アンバー)。
+/// 点滅カーソル(1.1s)。色は状態で切替(通常=ミント / 復帰=アンバー)。
 class _Cursor extends StatefulWidget {
   final Color color;
   const _Cursor({super.key, required this.color});

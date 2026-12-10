@@ -42,7 +42,7 @@ Future<ResetChoice?> showResetSheet(
     context,
     Container(
       decoration: _sheetDeco(),
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
+      padding: EdgeInsets.fromLTRB(20, 20, 20, sheetBottomPadding(context, 22)),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -154,13 +154,22 @@ class _SettlementSheetState extends State<_SettlementSheet> {
     });
   }
 
+  /// 終了する。投資と回収が両方入っていれば収支も一緒に記録する。
+  void _finish() {
+    Navigator.pop(
+        context,
+        _pl == null
+            ? const SettlementResult()
+            : SettlementResult(
+                invest: int.parse(_invest), recovery: int.parse(_recovery)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final pl = _pl;
-    final ctaLabel = pl == null ? '終了する' : '終了する(＋収支を記録)';
     return Container(
       decoration: _sheetDeco(),
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+      padding: EdgeInsets.fromLTRB(20, 18, 20, sheetBottomPadding(context, 24)),
       // 小さい画面でテンキーごと収まらないことがあるためスクロールさせる。
       child: SingleChildScrollView(
         child: Column(
@@ -214,28 +223,37 @@ class _SettlementSheetState extends State<_SettlementSheet> {
                         color: pl >= 0 ? AppColors.up : AppColors.down),
               ),
               const SizedBox(height: 10),
-              Numpad(keyHeight: 44, onKey: _onKey),
+              // ほかの画面と同じく、確定操作はテンキーの左列に置く(左手の親指で
+              // 完結させる)。投資を入れたら「次へ」で回収へ進み、回収で終了する。
+              Numpad(
+                keyHeight: 44,
+                onKey: _onKey,
+                commit: _focus == _Field.invest
+                    ? NumpadCommit(
+                        label: '次へ',
+                        sub: '回収を入力',
+                        onTap: () => setState(() => _focus = _Field.recovery),
+                      )
+                    : NumpadCommit(
+                        label: '終了\nする',
+                        sub: pl == null ? null : '収支を記録',
+                        onTap: _finish,
+                      ),
+              ),
             ],
-            const SizedBox(height: 14),
-            // 主役 = 終了する(収支なしで履歴保存)。両方入っていれば収支も記録。
-            _gradientButton(
-              ctaLabel,
-              height: 58,
-              onTap: () => Navigator.pop(
-                  context,
-                  pl == null
-                      ? const SettlementResult()
-                      : SettlementResult(
-                          invest: int.parse(_invest),
-                          recovery: int.parse(_recovery))),
-            ),
+            // 収支を開いていないときだけ、下に大きな「終了する」を置く。
+            if (!_expanded) ...[
+              const SizedBox(height: 14),
+              // 主役 = 終了する(収支なしで履歴保存)。
+              _gradientButton('終了する', height: 58, onTap: _finish),
+            ],
           ],
         ),
       ),
     );
   }
 
-  /// 金額 1 欄。タップで入力先を切り替える(選択中は枠をシアンにする)。
+  /// 金額 1 欄。タップで入力先を切り替える(選択中は枠をミントにする)。
   Widget _amountField(_Field field, String label, String typed) {
     final active = _focus == field;
     return GestureDetector(
@@ -247,7 +265,7 @@ class _SettlementSheetState extends State<_SettlementSheet> {
         decoration: BoxDecoration(
           color: AppColors.surfaceAlt,
           border: Border.all(
-              color: active ? const Color(0x8C56D9F0) : AppColors.border),
+              color: active ? AppColors.accentBorderSoft : AppColors.border),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Row(
@@ -294,12 +312,12 @@ class _NewCounterSheetState extends State<_NewCounterSheet> {
   Widget build(BuildContext context) {
     return Container(
       decoration: _sheetDeco(),
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+      padding: EdgeInsets.fromLTRB(20, 18, 20, sheetBottomPadding(context, 24)),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(widget.machine?.name ?? '計測',
+          Text(widget.machine?.name ?? '機種なし',
               style: AppTheme.sans(
                   size: 13,
                   weight: FontWeight.w500,

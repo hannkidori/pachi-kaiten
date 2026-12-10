@@ -34,8 +34,12 @@ class _ActiveSummary {
   final int totalSpins;
   final double? rate;
   final String lastLabel;
+
+  /// 最後の入力が今日でないとき、その日付(「11/22」)。今日なら null。
+  /// 終了し忘れた計測が、そのまま「続き」に見えてしまうのを防ぐために出す。
+  final String? staleDate;
   const _ActiveSummary(this.session, this.machine, this.consumedYen,
-      this.totalSpins, this.rate, this.lastLabel);
+      this.totalSpins, this.rate, this.lastLabel, this.staleDate);
 }
 
 class _HomeScreenState extends State<HomeScreen> {
@@ -82,7 +86,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ? DateTime.tryParse(entries.last.createdAt)
           : null;
       summary = _ActiveSummary(session, machine, fmtYen(stats.consumedYen),
-          stats.totalRotations, stats.rotationRate, _lastInputLabel(last));
+          stats.totalRotations, stats.rotationRate, _lastInputLabel(last),
+          staleDateLabel(last, DateTime.now()));
     }
     final traces = await s.traces.allDesc();
     if (!mounted) return;
@@ -358,20 +363,38 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// 「1,000円 · 25回転  最終 12:33」。
+  ///
+  /// 最後の入力が前日以前なら、2 行目に「11/22 の計測が残っています」を出す。
+  /// 終了し忘れに気づけるようにするだけで、操作は変えない(続けるならリング、
+  /// 終わっていれば下の「終了して記録」か「破棄」)。
   Widget _restoreMeta(_ActiveSummary a) {
+    final stale = a.staleDate;
     return SizedBox(
       height: 44,
       child: Center(
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Row(
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('${a.consumedYen} · ${a.totalSpins}回転',
-                  style: AppTheme.mono(size: 14, color: AppColors.muted)),
-              const SizedBox(width: 8),
-              Text('最終 ${a.lastLabel}',
-                  style: AppTheme.mono(size: 14, color: AppColors.mutedDark)),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('${a.consumedYen} · ${a.totalSpins}回転',
+                      style: AppTheme.mono(size: 14, color: AppColors.muted)),
+                  if (stale == null) ...[
+                    const SizedBox(width: 8),
+                    Text('最終 ${a.lastLabel}',
+                        style: AppTheme.mono(
+                            size: 14, color: AppColors.mutedDark)),
+                  ],
+                ],
+              ),
+              if (stale != null) ...[
+                const SizedBox(height: 4),
+                Text('$stale の計測が残っています',
+                    style: AppTheme.sans(size: 12.5, color: AppColors.hitText)),
+              ],
             ],
           ),
         ),
@@ -492,4 +515,15 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+/// 最後の入力 [last] が [now] と別の日なら、その日付を「11/22」の形で返す。
+/// 同じ日、または入力時刻が分からないときは null。年をまたいだら年も付ける。
+String? staleDateLabel(DateTime? last, DateTime now) {
+  if (last == null) return null;
+  final sameDay =
+      last.year == now.year && last.month == now.month && last.day == now.day;
+  if (sameDay) return null;
+  final md = '${last.month}/${last.day}';
+  return last.year == now.year ? md : '${last.year}/$md';
 }

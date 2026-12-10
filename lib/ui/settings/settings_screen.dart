@@ -4,6 +4,7 @@ import '../../services/app_services.dart';
 import '../../services/other_apps.dart';
 import '../machines/machines_screen.dart';
 import '../../theme/app_theme.dart';
+import '../widgets/app_back_button.dart';
 
 /// 設定。加算単位 / 貸玉(4円・1円) / スリープ防止。
 /// 機種の登録・編集・削除は機種ページ(ホーム下部)に集約した。
@@ -100,13 +101,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _topBar() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 6, 20, 6),
+      padding: const EdgeInsets.fromLTRB(0, 8, 20, 8),
       child: Row(
         children: [
-          IconButton(
-            onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back, color: AppColors.textDim),
-          ),
+          const AppBackButton(),
           Text('設定', style: AppTheme.sans(size: 16, weight: FontWeight.w700)),
         ],
       ),
@@ -250,9 +248,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          color: on ? const Color(0x2956D9F0) : AppColors.surfaceAlt,
+          color: on ? AppColors.keyActive : AppColors.surfaceAlt,
           border: Border.all(
-              color: on ? const Color(0x6656D9F0) : AppColors.border),
+              color: on ? AppColors.accentBorderSoft : AppColors.border),
           borderRadius: BorderRadius.circular(8),
         ),
         child: Text(label,

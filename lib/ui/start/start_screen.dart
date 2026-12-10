@@ -4,6 +4,7 @@ import '../../models/machine.dart';
 import '../../models/session.dart';
 import '../../services/app_services.dart';
 import '../../theme/app_theme.dart';
+import '../widgets/app_back_button.dart';
 import '../widgets/dashed_border.dart';
 import 'machine_sheets.dart';
 
@@ -226,13 +227,8 @@ class _StartScreenState extends State<StartScreen> {
         height: 40,
         child: Row(
           children: [
-            GestureDetector(
-              onTap: () => Navigator.of(context).maybePop(),
-              behavior: HitTestBehavior.opaque,
-              child: Text('‹',
-                  style: AppTheme.sans(size: 20, color: AppColors.muted)),
-            ),
-            const SizedBox(width: 12),
+            // この画面は外側に左余白 20 があるので、ボタン側では空けない。
+            const AppBackButton(edgePadding: 0),
             Expanded(
               child: Text('機種を選んで計測',
                   style:
@@ -363,24 +359,35 @@ class _StartScreenState extends State<StartScreen> {
         ),
       );
     }
-    final showRecentLabel = _query.trim().isEmpty && _recentIds.isNotEmpty;
+    // 検索していないときは「最近使った機種」と「そのほか」に分けて見出しを付ける。
+    // 並び(最近 → 登録の新しい順)は orderMachines のまま。見出しが一覧全体に
+    // かかって見えないよう、境目にもう 1 つ見出しを挟むだけ。
+    final recentCount = _query.trim().isEmpty
+        ? list.where((m) => _recentIds.contains(m.id)).length
+        : 0;
     return ListView(
       padding: EdgeInsets.zero,
       children: [
-        if (showRecentLabel)
-          Padding(
-            padding: const EdgeInsets.only(top: 24, bottom: 8),
-            child: Text('最近使った機種',
-                style: AppTheme.sans(
-                    size: 11,
-                    color: AppColors.mutedDark,
-                    letterSpacing: 0.15 * 11)),
-          )
+        if (recentCount > 0)
+          _groupLabel('最近使った機種', top: 24)
         else
           const SizedBox(height: 12),
-        for (final m in list) _machineRow(m),
+        for (var i = 0; i < list.length; i++) ...[
+          if (recentCount > 0 && i == recentCount)
+            _groupLabel('そのほかの機種', top: 28),
+          _machineRow(list[i]),
+        ],
         const SizedBox(height: 12),
       ],
+    );
+  }
+
+  Widget _groupLabel(String text, {required double top}) {
+    return Padding(
+      padding: EdgeInsets.only(top: top, bottom: 8),
+      child: Text(text,
+          style: AppTheme.sans(
+              size: 11, color: AppColors.mutedDark, letterSpacing: 0.15 * 11)),
     );
   }
 

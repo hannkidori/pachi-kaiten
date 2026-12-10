@@ -17,6 +17,10 @@ class Trace {
   final int bonusCount;
   final int? investYen; // 実際に入れた現金(円)。未記録なら null
   final int? plYen; // 回収 - 投資(円)。未記録なら null
+
+  /// 元になった計測(セッション)の id。履歴の詳細で千円ごとの回転をたどるのに使う。
+  /// 元をたどれない古い履歴は null(詳細に内訳が出ないだけ)。
+  final int? sessionId;
   final String createdAt;
 
   const Trace({
@@ -30,8 +34,19 @@ class Trace {
     required this.bonusCount,
     this.investYen,
     this.plYen,
+    this.sessionId,
     required this.createdAt,
   });
+
+  /// 記録時のボーダー(回転率 − ボーダー差から逆算)。ボーダーなしの計測は null。
+  /// 機種を後から消したり書き換えたりしても、当時の値で見られる。
+  double? get border => (rotationRate == null || borderDiff == null)
+      ? null
+      : rotationRate! - borderDiff!;
+
+  /// 回収額(投資 + 収支)。収支を記録していなければ null。
+  int? get recoveryYen =>
+      (investYen == null || plYen == null) ? null : investYen! + plYen!;
 
   Map<String, Object?> toMap() {
     return {
@@ -45,6 +60,7 @@ class Trace {
       'bonus_count': bonusCount,
       'invest_yen': investYen,
       'pl_yen': plYen,
+      'session_id': sessionId,
       'created_at': createdAt,
     };
   }
@@ -61,6 +77,7 @@ class Trace {
       bonusCount: (map['bonus_count'] as num).toInt(),
       investYen: (map['invest_yen'] as num?)?.toInt(),
       plYen: (map['pl_yen'] as num?)?.toInt(),
+      sessionId: (map['session_id'] as num?)?.toInt(),
       createdAt: map['created_at'] as String,
     );
   }
